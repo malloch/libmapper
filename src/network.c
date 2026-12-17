@@ -2212,13 +2212,14 @@ static int handler_map_mod(const char *path, const char *types, lo_arg **av,
 
     updated += mpr_map_set_from_msg((mpr_map)map, props);
     if (updated) {
+        net_msg_t cmd = updated < 0 ? MSG_MAP_MOD : MSG_MAPPED;
         int num_src = mpr_map_get_num_src((mpr_map)map);
         if (MPR_LOC_BOTH != locality) {
             /* Inform remote peer(s) of relevant changes */
             mpr_slot slot = mpr_map_get_dst_slot((mpr_map)map);
             if (!mpr_slot_get_sig_if_local(slot)) {
                 mpr_net_use_mesh(net, mpr_link_get_admin_addr(mpr_slot_get_link(slot)), NULL);
-                mpr_map_send_state((mpr_map)map, -1, MSG_MAPPED, 0);
+                mpr_map_send_state((mpr_map)map, -1, cmd, 0);
             }
             else {
                 int i;
@@ -2227,35 +2228,37 @@ static int handler_map_mod(const char *path, const char *types, lo_arg **av,
                     if (mpr_slot_get_sig_if_local(slot))
                         continue;
                     mpr_net_use_mesh(net, mpr_link_get_admin_addr(mpr_slot_get_link(slot)), NULL);
-                    i = mpr_map_send_state((mpr_map)map, i, MSG_MAPPED, 0);
+                    i = mpr_map_send_state((mpr_map)map, i, cmd, 0);
                 }
             }
         }
 
-        if (MPR_LOC_SRC & locality) {
-            mpr_local_dev dev = 0;
-            for (i = 0; i < num_src; i++) {
-                mpr_slot slot = mpr_map_get_src_slot((mpr_map)map, i);
-                mpr_sig sig = (mpr_sig)mpr_slot_get_sig_if_local(slot);
-                if (sig && dev != (mpr_local_dev)mpr_sig_get_dev(sig)) {
-                    dev = (mpr_local_dev)mpr_sig_get_dev(sig);
-                    if (mpr_local_dev_has_subscribers(dev)) {
-                        trace_dev(dev, "informing subscribers (MAPPED)\n")
-                        mpr_net_use_subscribers(net, dev, MPR_MAP_OUT);
-                        mpr_map_send_state((mpr_map)map, -1, MSG_MAPPED, 0);
+        if (MSG_MAPPED == cmd) {
+            if (MPR_LOC_SRC & locality) {
+                mpr_local_dev dev = 0;
+                for (i = 0; i < num_src; i++) {
+                    mpr_slot slot = mpr_map_get_src_slot((mpr_map)map, i);
+                    mpr_sig sig = (mpr_sig)mpr_slot_get_sig_if_local(slot);
+                    if (sig && dev != (mpr_local_dev)mpr_sig_get_dev(sig)) {
+                        dev = (mpr_local_dev)mpr_sig_get_dev(sig);
+                        if (mpr_local_dev_has_subscribers(dev)) {
+                            trace_dev(dev, "informing subscribers (MAPPED)\n")
+                            mpr_net_use_subscribers(net, dev, MPR_MAP_OUT);
+                            mpr_map_send_state((mpr_map)map, -1, MSG_MAPPED, 0);
+                        }
                     }
                 }
             }
-        }
-        if (MPR_LOC_DST & locality) {
-            mpr_slot slot = mpr_map_get_dst_slot((mpr_map)map);
-            mpr_sig sig = (mpr_sig)mpr_slot_get_sig_if_local(slot);
-            if (sig) {
-                mpr_local_dev dev = (mpr_local_dev)mpr_sig_get_dev(sig);
-                if (mpr_local_dev_has_subscribers(dev)) {
-                    trace_dev(dev, "informing subscribers (MAPPED)\n")
-                    mpr_net_use_subscribers(net, dev, MPR_MAP_IN);
-                    mpr_map_send_state((mpr_map)map, -1, MSG_MAPPED, 0);
+            if (MPR_LOC_DST & locality) {
+                mpr_slot slot = mpr_map_get_dst_slot((mpr_map)map);
+                mpr_sig sig = (mpr_sig)mpr_slot_get_sig_if_local(slot);
+                if (sig) {
+                    mpr_local_dev dev = (mpr_local_dev)mpr_sig_get_dev(sig);
+                    if (mpr_local_dev_has_subscribers(dev)) {
+                        trace_dev(dev, "informing subscribers (MAPPED)\n")
+                        mpr_net_use_subscribers(net, dev, MPR_MAP_IN);
+                        mpr_map_send_state((mpr_map)map, -1, MSG_MAPPED, 0);
+                    }
                 }
             }
         }

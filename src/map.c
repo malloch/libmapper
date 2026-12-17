@@ -1520,11 +1520,10 @@ static int replace_expr_str(mpr_local_map m, const char *expr_str)
      * e.g. if expression refers to current/past value of destination */
     out_mem = mpr_expr_get_dst_mlen(expr, 0);
     if (MPR_LOC_BOTH != m->locality && (out_mem > 1 && MPR_LOC_SRC == m->process_loc)) {
-        m->process_loc = MPR_LOC_DST;
+        mpr_loc process_loc = MPR_LOC_DST;
+        mpr_obj_set_prop((mpr_obj)m, MPR_PROP_PROCESS_LOC, NULL, 1, MPR_INT32, &process_loc, 1);
         if (MPR_LOC_SRC == m->locality) {
-            /* copy expression string but do not execute it */
-            mpr_tbl_add_record(m->obj.props.synced, MPR_PROP_EXPR, NULL,
-                               1, MPR_STR, expr_str, MPR_TBL_MOD_REM);
+            mpr_obj_set_prop((mpr_obj)m, MPR_PROP_EXPR, NULL, 1, MPR_STR, expr_str, 1);
             mpr_expr_free(expr);
             return 1;
         }
@@ -1897,7 +1896,7 @@ static int set_expr(mpr_local_map m, const char *expr_str)
     }
     RETURN_ARG_UNLESS(expr_str, -1);
 
-    switch (replace_expr_str(m, expr_str)) {
+    switch ((ret = replace_expr_str(m, expr_str))) {
         case 0:
             trace("new expression compiled ok\n");
             mpr_map_alloc_values(m, 1);
@@ -1916,7 +1915,9 @@ static int set_expr(mpr_local_map m, const char *expr_str)
                 trace("error compiling expression... keeping old expression\n");
             }
             /* expression unchanged */
-            ret = 1;
+            break;
+        case 1:
+            trace("processing location needs to switch to destination\n");
             break;
         default:
             break;
@@ -2129,7 +2130,9 @@ static int mpr_local_map_set_from_msg(mpr_local_map m, mpr_msg msg)
             m->process_loc = orig_loc;
     }
 
-    if ((expr_str || m->process_loc != orig_loc) && m->obj.status & MPR_MAP_STATUS_READY) {
+    if ((expr_str || ((m->process_loc & m->locality) && (m->process_loc != orig_loc)))
+         && m->obj.status & MPR_MAP_STATUS_READY) {
+        /* try to compile the expression */
         int e;
         if (!expr_str)
             expr_str = m->expr_str;
@@ -2142,6 +2145,11 @@ static int mpr_local_map_set_from_msg(mpr_local_map m, mpr_msg msg)
             ++updated;
             if (mpr_obj_get_status((mpr_obj)m, 0) & MPR_STATUS_ACTIVE)
                 mpr_local_map_init_expr(m);
+        }
+        else if (1 == e) {
+            trace("process location changed by expression parser, triggering /map/modify\n");
+            /* expression compiler changed process location */
+            updated = -1000000;
         }
     }
     else if (expr_str) {

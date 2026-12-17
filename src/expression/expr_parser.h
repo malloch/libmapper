@@ -2188,6 +2188,7 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
                 if (!(TOK_ASSIGN & a->toktype))
                     break;
                 a->toktype &= ~(ASSIGN_COMPOUND | ASSIGN_CONSTANT);
+                mpr_expr_update_mlen(expr, a->var.idx, 1);
                 --j;
             }
 
@@ -2308,6 +2309,7 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
             if (t->var.idx < VAR_Y) {
                 vars[t->var.idx].flags |= VAR_ASSIGNED;
             }
+            mpr_expr_update_mlen(expr, t->var.idx, 1);
 
             /* start scan again */
             i = 0;
