@@ -567,7 +567,7 @@ static etoken estack_insert(estack stk, int idx, int num_tokens, etoken_t *src, 
 
     if (idx < 0)
         idx += stk->num_tokens;
-    assert(idx >= 0 && idx < stk->num_tokens);
+    assert(idx >= 0 && idx < stk->size - num_tokens);
 
     /* cache src tokens */
     etoken_t *cache = malloc(num_tokens * sizeof(etoken_t));

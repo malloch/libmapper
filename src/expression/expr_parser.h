@@ -2068,7 +2068,7 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
 #endif
     }
 
-    {FAIL_IF(allow_toktype & TOK_LITERAL || !out_assigned, "expression has no output assignment");}
+    {FAIL_IF(!out_assigned, "expression has no output assignment");}
 
     if (TOK_SEMICOLON != tok.toktype) {
 #if TRACE_PARSE
@@ -2263,28 +2263,28 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
             /* The postfix increment/decrement operators require copying the unaltered variable
              * value to the evaluation stack before incrementing/decrementing so it can be used
              * in further calculations. An exception is made if the variable being incremented
-             * is not otherwise assigned, e.g. "a++;" */
+             * is not used after the operation within this subexpression, e.g. "a++;" */
             if (!pre) {
                 /* check if the variable is assigned */
-                int top = out->num_tokens - 1, copy_tokens = 1;
+                int top = out->num_tokens - 1, need_to_copy = 1;
                 while (top > 0) {
-                    top -= estack_get_substack_len(out, top);
                     if (top == i) {
-                        copy_tokens = 0;
+                        need_to_copy = 0;
                         break;
                     }
                     if (top < i)
                         break;
+                    top -= estack_get_substack_len(out, top);
                 }
-                if (copy_tokens) {
+                if (need_to_copy) {
                     /* need to insert copy token after variable */
                     /* newtok.toktype = TOK_COPY_FROM;
                      * newtok.ctl.cache_offset = 0;
                      * estack_insert(out, i++, 1, &newtok);
                      */
 
-                    /* above code does not guarantee that variable token will not be cast to another
-                     * datatype before copy */
+                    /* commented code above does not guarantee that variable token will not be cast
+                     * to another datatype before copy */
                     /* for now we will copy variable substack instead of using copy */
                     estack_insert(out, i, substack_len, estack_peek(out, var_idx - substack_len + 1), ESTACK_APPEND);
                     i += substack_len;
