@@ -1720,7 +1720,7 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
                 /* start another sub-expression */
                 estack_new_subexpr(out);
                 assigning = is_const = 1;
-                allow_toktype = TOK_VAR | TOK_TT;
+                allow_toktype = TOK_VAR | TOK_TT | TOK_OPEN_SQUARE | TOK_OP_UNARY;
                 break;
             }
             case TOK_DOLLAR: {
