@@ -2111,6 +2111,18 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 3))
         return 1;
 
+    /* 173) clamp() */
+    set_expr_str("a{-1} = -20; y=clamp(x + a, x, x + 20); a++");
+    setup_test(MPR_INT32, 1, MPR_INT32, 1);
+    if (iterations < 20)
+        expect_int[0] = src_int[0];
+    else if (iterations < 40)
+        expect_int[0] = src_int[0] + iterations - 21;
+    else
+        expect_int[0] = src_int[0] + 20;
+    if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 3, 16))
+        return 1;
+
 //    /* 173) Signal count() */
 //    set_expr_str("y=x / x.signal.count();");
 //    types[0] = MPR_FLT;
@@ -2167,6 +2179,8 @@ int main(int argc, char **argv)
                         else if (strcmp(argv[i], "--iterations")==0 && argc>i+1) {
                             ++i;
                             iterations = atoi(argv[i]);
+                            if (iterations <= 0)
+                                iterations = 1;
                         }
                         j = len;
                         break;

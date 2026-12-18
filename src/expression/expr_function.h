@@ -33,6 +33,14 @@ EXTREMA_FUNC(minf, float, <)
 EXTREMA_FUNC(maxd, double, >)
 EXTREMA_FUNC(mind, double, <)
 
+#define CLAMP_FUNC(TYPE, T)                         \
+static TYPE clamp##T(TYPE x, TYPE min, TYPE max) {  \
+    return min##T(max##T(x, min), max);             \
+}
+CLAMP_FUNC(int, i)
+CLAMP_FUNC(float, f)
+CLAMP_FUNC(double, d)
+
 #define UNARY_FUNC(TYPE, NAME, SUFFIX, CALC)    \
     static TYPE NAME##SUFFIX(TYPE x) { return CALC; }
 UNARY_FUNC(int, pass, i, x)
@@ -542,6 +550,7 @@ typedef enum {
     FN_ATANH,
     FN_CBRT,
     FN_CEIL,
+    FN_CLAMP,
     FN_COS,
     FN_COSH,
     FN_EXP,
@@ -632,6 +641,7 @@ static struct {
     { "atanh",    1, 0,            (void*)atanhf,    (void*)atanh     },
     { "cbrt",     1, 0,            (void*)cbrtf,     (void*)cbrt      },
     { "ceil",     1, (void*)passi, (void*)flt_ceil,  (void*)dbl_ceil  },
+    { "clamp",    3, (void*)clampi,(void*)clampf,    (void*)clampd    },
     { "cos",      1, 0,            (void*)flt_cos,   (void*)dbl_cos   },
     { "cosh",     1, 0,            (void*)flt_cosh,  (void*)dbl_cosh  },
     { "exp",      1, 0,            (void*)flt_exp,   (void*)dbl_exp   },
