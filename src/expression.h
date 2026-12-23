@@ -14,6 +14,7 @@ typedef struct _ebuffer *mpr_expr_eval_buffer;
 #define EXPR_MUTED_UPDATE          0x08
 #define EXPR_UPDATE                0x10
 #define EXPR_EVAL_DONE             0x20
+#define EXPR_NULLISH               0x40
 
 mpr_expr mpr_expr_new(unsigned int num_src, unsigned int num_dst, void *stack);
 

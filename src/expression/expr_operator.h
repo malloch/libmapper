@@ -34,49 +34,51 @@ typedef enum {
     N_OP
 } expr_op_t;
 
-#define NONE        0x0
-#define GET_ZERO    0x1
-#define GET_ONE     0x2
-#define GET_OPER    0x4
-#define BAD_EXPR    0x8
+typedef enum {
+    NONE    = 0x0,
+    ZERO    = 0x1,
+    ONE     = 0x2,
+    OPERAND = 0x4,
+    ERROR   = 0x8
+} optimizations;
 
 static struct {
     const char *name;
     uint8_t arity;
     uint8_t precedence;
-    uint16_t optimize_const_ops;
     uint8_t assignment;
+    uint32_t optimize_const_ops;
 } op_tbl[] = {
-/*                         left==0  | right==0     | left==1      | right==1     */
-    { "++",         1, 12, GET_ONE  | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "--",         1, 12, NONE     | NONE     <<4 | GET_ZERO <<8 | NONE     <<12, 0 },
-    { "++",         1, 12, GET_ONE  | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "--",         1, 12, NONE     | NONE     <<4 | GET_ZERO <<8 | NONE     <<12, 0 },
-    { "*",          2, 10, GET_ZERO | GET_ZERO <<4 | GET_OPER <<8 | GET_OPER <<12, 1 },
-    { "/",          2, 10, GET_ZERO | BAD_EXPR <<4 | NONE     <<8 | GET_OPER <<12, 1 },
-    { "%",          2, 10, GET_ZERO | GET_OPER <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { "+",          2, 9,  GET_OPER | GET_OPER <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { "-",          2, 9,  NONE     | GET_OPER <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { "<<",         2, 8,  GET_ZERO | GET_OPER <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { ">>",         2, 8,  GET_ZERO | GET_OPER <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { ">=",         2, 7,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { ">",          2, 7,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "<=",         2, 7,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "<",          2, 7,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "==",         2, 6,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "!=",         2, 6,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "&&",         2, 2,  GET_ZERO | GET_ZERO <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { "||",         2, 1,  GET_OPER | GET_OPER <<4 | GET_ONE  <<8 | GET_ONE  <<12, 1 },
-    { "&",          2, 5,  GET_ZERO | GET_ZERO <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { "^",          2, 4,  GET_OPER | GET_OPER <<4 | NONE     <<8 | NONE     <<12, 1 },
-    { "|",          2, 3,  GET_OPER | GET_OPER <<4 | GET_ONE  <<8 | GET_ONE  <<12, 1 },
-    { "!",          1, 11, GET_ONE  | GET_ONE  <<4 | GET_ZERO <<8 | GET_ZERO <<12, 0 },
-    { "'",          1, 12, GET_ZERO | NONE     <<4 | GET_ZERO <<8 | NONE     <<12, 0 },
-    { "??",         2, 12, GET_OPER | NONE     <<4 | GET_OPER <<8 | NONE     <<12, 0 },
+/*                            lhs:0   | rhs:0       | lhs:1       | rhs:1     */
+    { "++",         1, 13, 0, ONE     | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "--",         1, 13, 0, NONE    | NONE    <<4 | ZERO    <<8 | NONE    <<12 },
+    { "++",         1, 13, 0, ONE     | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "--",         1, 13, 0, NONE    | NONE    <<4 | ZERO    <<8 | NONE    <<12 },
+    { "*",          2, 11, 1, ZERO    | ZERO    <<4 | OPERAND <<8 | OPERAND <<12 },
+    { "/",          2, 11, 1, ZERO    | ERROR   <<4 | NONE    <<8 | OPERAND <<12 },
+    { "%",          2, 11, 1, ZERO    | OPERAND <<4 | NONE    <<8 | NONE    <<12 },
+    { "+",          2, 10, 1, OPERAND | OPERAND <<4 | NONE    <<8 | NONE    <<12 },
+    { "-",          2, 10, 1, NONE    | OPERAND <<4 | NONE    <<8 | NONE    <<12 },
+    { "<<",         2, 9,  1, ZERO    | OPERAND <<4 | NONE    <<8 | NONE    <<12 },
+    { ">>",         2, 9,  1, ZERO    | OPERAND <<4 | NONE    <<8 | NONE    <<12 },
+    { ">=",         2, 8,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { ">",          2, 8,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "<=",         2, 8,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "<",          2, 8,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "==",         2, 7,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "!=",         2, 7,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "&&",         2, 3,  1, ZERO    | ZERO    <<4 | NONE    <<8 | NONE    <<12 },
+    { "||",         2, 2,  1, OPERAND | OPERAND <<4 | ONE     <<8 | ONE     <<12 },
+    { "&",          2, 6,  1, ZERO    | ZERO    <<4 | NONE    <<8 | NONE    <<12 },
+    { "^",          2, 5,  1, OPERAND | OPERAND <<4 | NONE    <<8 | NONE    <<12 },
+    { "|",          2, 4,  1, OPERAND | OPERAND <<4 | ONE     <<8 | ONE     <<12 },
+    { "!",          1, 12, 0, ONE     | ONE     <<4 | ZERO    <<8 | ZERO    <<12 },
+    { "'",          1, 13, 0, ZERO    | NONE    <<4 | ZERO    <<8 | NONE    <<12 },
+    { "??",         2, 1,  0, OPERAND | NONE    <<4 | OPERAND <<8 | NONE    <<12 },
     /* TODO: handle optimization of ternary operator */
-    { "?:",         2, 0,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "?",          2, 0,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
-    { "IFTHENELSE", 3, 0,  NONE     | NONE     <<4 | NONE     <<8 | NONE     <<12, 0 },
+    { "?:",         2, 0,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "?",          2, 0,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
+    { "IFTHENELSE", 3, 0,  0, NONE    | NONE    <<4 | NONE    <<8 | NONE    <<12 },
 };
 
 int eop_is_int_only(expr_op_t op)

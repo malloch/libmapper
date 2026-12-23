@@ -1180,7 +1180,7 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
                 /* pop from operator stack to output until left parenthesis found */
                 while (op->num_tokens) {
                     op_top = estack_peek(op, ESTACK_TOP);
-                    if (op_top->toktype == TOK_OPEN_PAREN || op_top->toktype == TOK_VECTORIZE)
+                    if (TOK_OPEN_PAREN == op_top->toktype || TOK_VECTORIZE == op_top->toktype)
                         break;
                     estack_push(out, estack_pop(op));
                     {FAIL_IF(!estack_check_type(out, vars, 1), "type check error");}

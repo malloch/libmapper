@@ -870,27 +870,41 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 3))
         return 1;
 
-    /* 47) Optimization: operations by zero */
+    /* 47) Optimization: operations by zero (arg1) */
     set_expr_str("y=0*sin(x)*200+1.1");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     expect_flt[0] = 1.1;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
         return 1;
 
-    /* 48) Optimization: operations by one */
+    /* 48) Optimization: operations by zero (arg2) */
+    set_expr_str("y=sin(x)*200*0+1.1");
+    setup_test(MPR_INT32, 1, MPR_FLT, 1);
+    expect_flt[0] = 1.1;
+    if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
+        return 1;
+
+    /* 49) Optimization: operations by one (arg1) */
     set_expr_str("y=x*1");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     expect_flt[0] = (float)src_int[0];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
         return 1;
 
-    /* 49) Error check: division by zero */
+    /* 50) Optimization: operations by one (arg2) */
+    set_expr_str("y=1*x");
+    setup_test(MPR_INT32, 1, MPR_FLT, 1);
+    expect_flt[0] = (float)src_int[0];
+    if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
+        return 1;
+
+    /* 51) Error check: division by zero */
     set_expr_str("y=x/0");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 0))
         return 1;
 
-    /* 50) Multiple Inputs */
+    /* 52) Multiple Inputs */
     set_expr_str("y=_x+_x$1[1:2]+x$2");
     setup_test_multisource(3, types, lens, MPR_FLT, 2);
     expect_flt[0] = (float)((double)src_int[0] + (double)src_flt[1] + src_dbl[0]);
@@ -898,7 +912,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 6))
         return 1;
 
-    /* 51) Functions with memory: ema() */
+    /* 53) Functions with memory: ema() */
     set_expr_str("y=x-ema(x,[0.1,0.2,0.3])+2");
     setup_test(MPR_INT32, 3, MPR_FLT, 3);
     expect_flt[0] = expect_flt[1] = expect_flt[2] = 0;
@@ -913,7 +927,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 10))
         return 1;
 
-    /* 52) Functions with memory: emd() */
+    /* 54) Functions with memory: emd() */
     set_expr_str("y=emd(x,[0.1,0.2,0.3]);");
     setup_test(MPR_INT32, 3, MPR_FLT, 3);
     assert (MAX_DST_ARRAY_LEN >= 6);
@@ -934,7 +948,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 53) Functions with memory: schmitt() */
+    /* 55) Functions with memory: schmitt() */
     set_expr_str("y=y{-1}+(schmitt(y{-1},[20,21,22],80)?-1:1)");
     setup_test(MPR_INT32, 3, MPR_FLT, 3);
     if (iterations < 80) {
@@ -952,7 +966,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 14))
         return 1;
 
-    /* 54) Multiple output assignment */
+    /* 56) Multiple output assignment */
     set_expr_str("y=x-10000; y=max(min(y,1),0)");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = src_flt[0] - 10000;
@@ -961,7 +975,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 10))
         return 1;
 
-    /* 55) Access timetags */
+    /* 57) Access timetags */
     set_expr_str("y=t_x");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 1, 2))
@@ -975,7 +989,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 56) Access timetags from past samples */
+    /* 58) Access timetags from past samples */
     set_expr_str("y=t_x-t_y{-1}");
     setup_test(MPR_INT32, 1, MPR_DBL, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 1, 5))
@@ -990,7 +1004,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 57) Moving average of inter-sample period */
+    /* 59) Moving average of inter-sample period */
     set_expr_str("t_y{-1}=t_x;"
                  "period=t_x-t_y{-1};"
                  "y=y{-1}*0.9+period*0.1;");
@@ -1007,7 +1021,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 58) Moving average of inter-sample jitter */
+    /* 60) Moving average of inter-sample jitter */
     /* Old version:
      * set_expr_str("interval=t_x-t_y{-1};"
      *              "sr=sr*0.9+interval*0.1;"
@@ -1026,7 +1040,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 59) Expression for limiting output rate */
+    /* 61) Expression for limiting output rate */
     set_expr_str("diff=t_x-t_y{-1};"
                  "alive=diff>0.1;"
                  "y=x;");
@@ -1035,7 +1049,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, -1, 3, 11))
         return 1;
 
-    /* 60) Expression for limiting rate with smoothed output */
+    /* 62) Expression for limiting rate with smoothed output */
     set_expr_str("a=x%100;"
                  "count{-1}=1;"
                  "alive=(t_x-t_y{-1})>0.1;"
@@ -1047,7 +1061,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, -1, 6, 34))
         return 1;
 
-    /* 61) Manipulate timetag directly. This functionality may be used in the
+    /* 63) Manipulate timetag directly. This functionality may be used in the
      *     future to schedule delays, however it currently will not affect
      *     message timing. Disabled for now. */
     set_expr_str("y=x[0]{0}; t_y=t_x+10");
@@ -1064,13 +1078,13 @@ int run_tests()
      }
  */
 
-    /* 62) Faulty timetag syntax */
+    /* 64) Faulty timetag syntax */
     set_expr_str("y=t_x-y;");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 63) Instance management */
+    /* 65) Instance management */
     set_expr_str("count{-1}=0;alive=count>=5;y=x;count=(count+1)%10;");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = src_int[0];
@@ -1083,14 +1097,14 @@ int run_tests()
         }
     }
 
-    /* 64) Filter unchanged values */
+    /* 66) Filter unchanged values */
     set_expr_str("muted=(x==x{-1});y=x;");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = src_int[0];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, 1, 2, 7))
         return 1;
 
-    /* 65) Buddy logic */
+    /* 67) Buddy logic */
     set_expr_str("alive=(t_x$0>t_y{-1})&&(t_x$1>t_y{-1});y=x$0+x$1[1:2];");
     /* types[] and lens[] are already defined */
     setup_test_multisource(2, types, lens, MPR_FLT, 2);
@@ -1099,38 +1113,38 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations - 1, 2, 14))
         return 1;
 
-    /* 66) Variable delays */
+    /* 68) Variable delays */
     set_expr_str("y=x{abs(x%10)-10,10}");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 1, 8))
         return 1;
 
-    /* 67) Variable delay with missing maximum */
+    /* 69) Variable delay with missing maximum */
     set_expr_str("y=x{abs(x%10)-10}");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_FAILURE, 0, iterations, 1, 8))
         return 1;
 
-    /* 68) Calling delay() function explicitly */
+    /* 70) Calling delay() function explicitly */
     set_expr_str("y=delay(x, abs(x%10)-10), 10)");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_FAILURE, 0, iterations, 1, 0))
         return 1;
 
-    /* 69) Fractional delays */
+    /* 71) Fractional delays */
     set_expr_str("ratio{-1}=0;y=x{-10+ratio, 10};ratio=(ratio+0.01)%5;");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 3, 14))
         return 1;
 
-    /* 70) Pooled instance functions: any() and all() */
+    /* 72) Pooled instance functions: any() and all() */
     set_expr_str("y=(x-1).instance.any() + (x+1).instance.all();");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = 2;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 16))
         return 1;
 
-    /* 71) Pooled instance functions: sum(), count() and mean() */
+    /* 73) Pooled instance functions: sum(), count() and mean() */
     set_expr_str("y=(x.instance.sum()/x.instance.count())==x.instance.mean();");
     setup_test(MPR_INT32, 3, MPR_INT32, 3);
     expect_int[0] = 1;
@@ -1139,14 +1153,14 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 17))
         return 1;
 
-    /* 72) Pooled instance functions: max(), min(), and size() */
+    /* 74) Pooled instance functions: max(), min(), and size() */
     set_expr_str("y=(x.instance.max()-x.instance.min())==x.instance.size();");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = 1;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 21))
         return 1;
 
-    /* 73) Pooled instance function: center() */
+    /* 75) Pooled instance function: center() */
     set_expr_str("y=x.instance.center()==(x.instance.max()+x.instance.min())*0.5;");
     setup_test(MPR_INT32, 2, MPR_INT32, 2);
     expect_int[0] = 1;
@@ -1154,19 +1168,19 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 25))
         return 1;
 
-    /* 74) Pooled instance mean length of centered vectors */
+    /* 76) Pooled instance mean length of centered vectors */
     set_expr_str("m=x.instance.mean(); y=(x-m).norm().instance.mean()");
     setup_test(MPR_FLT, 2, MPR_FLT, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 2, 21))
         return 1;
 
-    /* 75) Pooled instance mean linear displacement */
+    /* 77) Pooled instance mean linear displacement */
     set_expr_str("y=(x-x{-1}).instance.mean()");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations - 1, 1, 12))
         return 1;
 
-    /* 76) Dot product of two vectors */
+    /* 78) Dot product of two vectors */
     set_expr_str("y=dot(x, x$1);");
     lens[0] = 3;
     setup_test_multisource(2, types, lens, MPR_FLT, 1);
@@ -1176,14 +1190,14 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 4))
         return 1;
 
-    /* 77) 2D Vector angle */
+    /* 79) 2D Vector angle */
     set_expr_str("y=angle([-1,-1], [1,0]);");
     setup_test(MPR_FLT, 2, MPR_FLT, 1);
     expect_flt[0] = M_PI * 0.75f;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
         return 1;
 
-    /* 78) Pooled instance mean angular displacement */
+    /* 80) Pooled instance mean angular displacement */
     set_expr_str("c0{-1}=x.instance.center();"
                  "c1=x.instance.center();"
                  "y=angle(x{-1}-c0,x-c1).instance.mean();"
@@ -1193,14 +1207,14 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations - 1, 4, 41))
         return 1;
 
-    /* 79) Integer divide-by-zero */
+    /* 81) Integer divide-by-zero */
     set_expr_str("foo{-1}=1; y=x/foo; foo=!foo;");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     /* we expect only half of the evaluation attempts to succeed (i.e. when 'foo' == 1) */
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, (iterations + 1) / 2, 3, 10))
         return 1;
 
-    /* 80) Optimization: Vector squashing (10 tokens instead of 12) */
+    /* 82) Optimization: Vector squashing (10 tokens instead of 12) */
     set_expr_str("y=x*[3,3,x[1]]+[x[0],1,1];");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     expect_flt[0] = src_flt[0] * 3.0f;
@@ -1212,7 +1226,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 10))
         return 1;
 
-    /* 81) Wrapping vectors, vector variables (6 tokens instead of 11) */
+    /* 83) Wrapping vectors, vector variables (6 tokens instead of 11) */
     set_expr_str("y=x*[3,3,3]+[1.23,4.56];");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     expect_flt[0] = src_flt[0] * 3.0f;
@@ -1224,7 +1238,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 6))
         return 1;
 
-    /* 82) Just instance count */
+    /* 84) Just instance count */
     set_expr_str("y=x.instance.count();");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = 1;
@@ -1232,7 +1246,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
         return 1;
 
-    /* 83) instance.reduce() */
+    /* 85) instance.reduce() */
     set_expr_str("y = 10 + x[1:2].instance.reduce(a, b -> a + b);");
     setup_test(MPR_FLT, 3, MPR_FLT, 1);
     expect_flt[0] = src_flt[1] + 10;
@@ -1240,7 +1254,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 11))
         return 1;
 
-    /* 84) Reducing a constant - syntax error */
+    /* 86) Reducing a constant - syntax error */
     set_expr_str("y=(1*0).instance.mean();");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = 1;
@@ -1248,7 +1262,7 @@ int run_tests()
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 0))
         return 1;
 
-    /* 85) Reducing a user variable */
+    /* 87) Reducing a user variable */
     set_expr_str("n=(x-100);y=n.vector.sum();");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = src_flt[0] - 100.f + src_flt[1] - 100.f + src_flt[2] - 100.f;
@@ -1256,7 +1270,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 10))
         return 1;
 
-    /* 86) History mean() - windowed running mean */
+    /* 88) History mean() - windowed running mean */
     set_expr_str("y=x.history(5).mean();");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = expect_flt[1] = 0.f;
@@ -1269,7 +1283,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 87) Reducing a user variable over history */
+    /* 89) Reducing a user variable over history */
     set_expr_str("n=(x-100);y=n.history(5).mean();");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = src_flt[0] - 100;
@@ -1277,7 +1291,7 @@ int run_tests()
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 88) history.reduce() with accumulator initialisation */
+    /* 90) history.reduce() with accumulator initialisation */
     set_expr_str("y=x.history(5).reduce(x, a = 100 -> x + a);");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = expect_flt[1] = 100;
@@ -1288,7 +1302,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 89) vector.mean() */
+    /* 91) vector.mean() */
     set_expr_str("y=x.vector.mean();");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = (src_flt[0] + src_flt[1] + src_flt[2]) / 3;
@@ -1296,7 +1310,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 90) vector.reduce() */
+    /* 92) vector.reduce() */
     set_expr_str("y=x.vector.reduce(x,a -> x+a);");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = src_flt[0] + src_flt[1] + src_flt[2];
@@ -1304,7 +1318,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 91) signal.mean() */
+    /* 93) signal.mean() */
     set_expr_str("y=x.signal.mean();");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1318,7 +1332,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 92) signal.reduce() */
+    /* 94) signal.reduce() */
     set_expr_str("y=x.signal.reduce(x,a->x+a);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1332,7 +1346,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 93) Nested reduce(): sum of last 3 samples of all input signals with extra input reference */
+    /* 95) Nested reduce(): sum of last 3 samples of all input signals with extra input reference */
     set_expr_str("y=(x+1).signal.reduce(a,b->b+a.history(3).reduce(c,d->c+d)+a);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1345,7 +1359,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 22))
         return 1;
 
-    /* 94) mean() nested with reduce() using sequential dot syntax - not currently allowed */
+    /* 96) mean() nested with reduce() using sequential dot syntax - not currently allowed */
     // TODO: should we allow this syntax?
     set_expr_str("y=x.vector.reduce(x, a -> x + a).signal.mean();");
     types[0] = MPR_INT32;
@@ -1358,7 +1372,7 @@ int run_tests()
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 95) vector.reduce() on specific signal */
+    /* 97) vector.reduce() on specific signal */
     set_expr_str("y=x$1.vector.reduce(x,a=1 -> x*a) == x$1.vector.product();");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1371,7 +1385,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 15))
         return 1;
 
-    /* 96) instance.count() on specific signal */
+    /* 98) instance.count() on specific signal */
     set_expr_str("y=x$1.instance.count();");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1384,7 +1398,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
         return 1;
 
-    /* 97) vector.reduce() with vector subset */
+    /* 99) vector.reduce() with vector subset */
     set_expr_str("y=x[1:2].vector.reduce(x,a -> x+a);");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = src_flt[1] + src_flt[2];
@@ -1392,7 +1406,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 98) signal.reduce() nested with instance count() */
+    /* 100) signal.reduce() nested with instance count() */
     set_expr_str("y=x.signal.reduce(x, a -> x.instance.count() + a);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1405,7 +1419,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 99) signal.reduce() nested with instance mean() */
+    /* 101) signal.reduce() nested with instance mean() */
     set_expr_str("y=x.signal.reduce(x, a -> x.instance.mean() + a);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1418,7 +1432,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 16))
         return 1;
 
-    /* 100) Nested reduce() of same type */
+    /* 102) Nested reduce() of same type */
     set_expr_str("y=x.signal.reduce(a, b -> a.signal.reduce(c, d -> c + d) + b);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1430,7 +1444,7 @@ int run_tests()
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 101) Nested reduce(): sum of all vector elements of all input signals */
+    /* 103) Nested reduce(): sum of all vector elements of all input signals */
     /* TODO: need to modify tokens to allow variable vector length (per signal) */
     set_expr_str("y=x.signal.reduce(a, b -> a.vector.reduce(c, d -> c + d) + b);");
     types[0] = MPR_INT32;
@@ -1446,7 +1460,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 16))
         return 1;
 
-    /* 102) reduce() nested with mean() */
+    /* 104) reduce() nested with mean() */
     set_expr_str("y=x.signal.reduce(x, aLongerName -> x.vector.mean() + aLongerName);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1461,7 +1475,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 16))
         return 1;
 
-    /* 103) reduce() nested with mean(), accum ref before input ref */
+    /* 105) reduce() nested with mean(), accum ref before input ref */
     set_expr_str("y=x.signal.reduce(x, a -> a - x.vector.mean());");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1476,7 +1490,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 16))
         return 1;
 
-    /* 104) Misplaced commas */
+    /* 106) Misplaced commas */
     set_expr_str("y=(0.00417,0.00719*x$0+0.0025*x$1+0,0)*[990,750]/2");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1486,42 +1500,42 @@ int run_tests()
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 105) sort() */
+    /* 107) sort() */
     set_expr_str("a=[4,2,3,1,5,0]; a = a.sort(1); y=a[round(x)];");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = (((int)round(src_flt[0])) % 6 + 6) % 6;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 3, 10))
         return 1;
 
-    /* 106) Call sort() directly on vector */
+    /* 108) Call sort() directly on vector */
     set_expr_str("a=[4,2,3,1,5,0].sort(1); y=a[0];");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = 0;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 4))
         return 1;
 
-    /* 107) Variable vector index */
+    /* 109) Variable vector index */
     set_expr_str("a=[0,1,2,3,4,5]; y=a[x];");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     expect_flt[0] = ((src_int[0]) % 6 + 6) % 6;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 5))
         return 1;
 
-    /* 108) Expression vector index */
+    /* 110) Expression vector index */
     set_expr_str("a=[0,1,2,3,4,5]; y=a[sin(x)>0?0:1];");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = sin(src_flt[0]) > 0.f ? 0.f : 1.f;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 11))
         return 1;
 
-    /* 109) Fractional vector index */
+    /* 111) Fractional vector index */
     set_expr_str("y=x[1.5];");
     setup_test(MPR_FLT, 3, MPR_FLT, 1);
     expect_flt[0] = (src_flt[1] + src_flt[2]) * 0.5;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 3))
         return 1;
 
-    /* 110) Variable signal index */
+    /* 112) Variable signal index */
     set_expr_str("y=x$(x$1)");
     types[0] = MPR_FLT;
     types[1] = MPR_INT32;
@@ -1532,7 +1546,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 3))
         return 1;
 
-    /* 111) Expression signal index */
+    /* 113) Expression signal index */
     set_expr_str("y=x$(sin(x)>0);");
     types[0] = MPR_FLT;
     types[1] = MPR_INT32;
@@ -1543,13 +1557,13 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 6))
         return 1;
 
-    /* 112) Fractional signal index */
+    /* 114) Fractional signal index */
     set_expr_str("y=x$0.5;");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 3))
         return 1;
 
-    /* 113) Indexing vectors by range with wrap-around */
+    /* 115) Indexing vectors by range with wrap-around */
     set_expr_str("y=x[2:0]+100");
     setup_test(MPR_DBL, 3, MPR_FLT, 2);
     expect_flt[0] = (float)(src_dbl[2] + 100);
@@ -1557,7 +1571,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 4))
         return 1;
 
-    /* 114) Reduce with vector initialisation for accumulator */
+    /* 116) Reduce with vector initialisation for accumulator */
     set_expr_str("y = x.history(5).reduce(a, b = [1,2,3] -> a + b);");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     expect_flt[0] = 1;
@@ -1571,7 +1585,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 115) Reduce with function initialisation for accumulator */
+    /* 117) Reduce with function initialisation for accumulator */
     set_expr_str("y = x$1.history(4).reduce(a, b = sin(x$0 - 10) -> a + b);");
     types[0] = MPR_FLT;
     types[1] = MPR_INT32;
@@ -1584,7 +1598,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 12))
         return 1;
 
-    /* 116) Nested reduce with function initialisation for accumulator */
+    /* 118) Nested reduce with function initialisation for accumulator */
     set_expr_str("y=x$1.history(4).reduce(a,b=sin(x$0-10)->a.vector.reduce(c,d=cos(b)->c-d)+b);");
     types[0] = MPR_FLT;
     types[1] = MPR_INT32;
@@ -1601,7 +1615,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 20))
         return 1;
 
-    /* 117) Arpeggiator */
+    /* 119) Arpeggiator */
     /* TODO: add timing */
     /* optimisation possibility here: miditohz() could be precomputed on vector p */
     set_expr_str("i{-1}=0;p=[60,61,62,63,64];y=miditohz(p[i]);i=i+1;");
@@ -1613,27 +1627,27 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 4, 13))
         return 1;
 
-    /* 118) Multiple variable indices */
+    /* 120) Multiple variable indices */
     set_expr_str("a=0; b=1; c= -1; y=x$(a)[b]{c,2};");
     setup_test(MPR_INT32, 2, MPR_FLT, 1);
     expect_flt[0] = src_int[1];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 4, 11))
         return 1;
 
-    /* 119) Mixed input and output references in history reduce */
+    /* 121) Mixed input and output references in history reduce */
     set_expr_str("y=(x-y).history(4).mean();");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 120) Turn history into vector */
+    /* 122) Turn history into vector */
     set_expr_str("a = x.history(5).concat(5).sort(1); y = a[2];");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = (iterations > 3) || (src_flt[0] < 0) ? src_flt[0] : 0.f;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 13))
         return 1;
 
-    /* 121) Turn signals into vector */
+    /* 123) Turn signals into vector */
     set_expr_str("a = x.signal.concat(10).sort(-1); y = a[0];");
     types[0] = MPR_FLT;
     types[1] = MPR_INT32;
@@ -1656,14 +1670,14 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 13))
         return 1;
 
-    /* 122) Turn instances into vector and return a function of vector size */
+    /* 124) Turn instances into vector and return a function of vector size */
     set_expr_str("y = x.instance.concat(5).length() * 10;");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = 10.f;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 12))
         return 1;
 
-    /* 123) Turn instances into vector and arpeggiate */
+    /* 125) Turn instances into vector and arpeggiate */
     /* TODO: add timing */
     /* TODO: ensure variable 'i' is not reset to zero for each new instance. */
     set_expr_str("i{-1}=0;p=(x%128).instance.concat(10).sort(1);y=miditohz(p[i]);i=i+1;");
@@ -1672,26 +1686,26 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 4, 24))
         return 1;
 
-    /* 124) Count instances over time */
+    /* 126) Count instances over time */
     set_expr_str("y = y{-1} + x.instance.count();");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = iterations;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 5))
         return 1;
 
-    /* 125) Reduce without lambda operator */
+    /* 127) Reduce without lambda operator */
     set_expr_str("y=x.history(5).reduce(x, a = 100, x + a);");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 126) Reduce with extra lambda operator */
+    /* 128) Reduce with extra lambda operator */
     set_expr_str("y=x.history(5).reduce(x, a = 100 -> x + a -> x + 1);");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 127) Fractional indices for both vector and history */
+    /* 129) Fractional indices for both vector and history */
     set_expr_str("y=x[0.3]{-0.25};");
     setup_test(MPR_FLT, 2, MPR_FLT, 1);
     expect_flt[1] = src_flt[0] * 0.7f;
@@ -1701,7 +1715,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 3))
         return 1;
 
-    /* 128) Fractional indices for both history and vector */
+    /* 130) Fractional indices for both history and vector */
     set_expr_str("y=x{-1.75}[0.6];");
     setup_test(MPR_FLT, 2, MPR_FLT, 1);
     expect_flt[1] = src_flt[0] * (1.f - 0.6f);
@@ -1711,13 +1725,13 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 4))
         return 1;
 
-    /* 129) Fractional vector index with non-integer length */
+    /* 131) Fractional vector index with non-integer length */
     set_expr_str("y=x[0.2:1.1];");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     if (parse_and_eval(PARSE_FAILURE, 0, iterations, 0, 0))
         return 1;
 
-    /* 130) Multi-step linear envelope */
+    /* 132) Multi-step linear envelope */
     set_expr_str("tstart{-1}=t_x;"                          /* cache the instance start time */
                  "times=[0.1,0.01];"                        /* durations for our envelope */
                  "sumtimes=[0.1,0.11];"                     /* aggregated durations */
@@ -1755,14 +1769,14 @@ int run_tests()
         }
     }
 
-    /* 131) Find vector index by value */
+    /* 133) Find vector index by value */
     set_expr_str("v=[60,61,62,63,64]; y=v.index(62) + index(v, 0);");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = 1;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 2, 10))
         return 1;
 
-    /* 132) Check assignment vector length */
+    /* 134) Check assignment vector length */
     i = 0;
     set_expr_str("y{-1}=[0,0,0]; y[0]=x;");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
@@ -1773,7 +1787,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 5))
         return 1;
 
-    /* 133) Concatenate source values over time */
+    /* 135) Concatenate source values over time */
     set_expr_str("i{-1}=0; a{-1}=[0,0,0,0,0,0]; a[i]=i; i=i+1; muted=i%6; y=a;");
     setup_test(MPR_FLT, 1, MPR_FLT, MAX_DST_ARRAY_LEN);
     for (i = 0; i < MAX_DST_ARRAY_LEN; i++) {
@@ -1784,14 +1798,14 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations / MAX_DST_ARRAY_LEN, 6, 19))
         return 1;
 
-    /* 134) Vector median value (precomputed by the optimizer in this case) */
+    /* 136) Vector median value (precomputed by the optimizer in this case) */
     set_expr_str("y=[0,1,2,3,4,5].median();");
     setup_test(MPR_FLT, 3, MPR_INT32, 2);
     expect_int[0] = expect_int[1] = floor(2.5f);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
         return 1;
 
-    /* 135) Setting vector to uniform; ensure is not precomputed. */
+    /* 137) Setting vector to uniform; ensure is not precomputed. */
     set_expr_str("y=1+2+uniform(2);");
     setup_test(MPR_FLT, 1, MPR_FLT, 4);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 1, 5))
@@ -1808,7 +1822,7 @@ int run_tests()
         }
     }
 
-    /* 136) Use latest source of a convergent map */
+    /* 138) Use latest source of a convergent map */
     set_expr_str("y=x.signal.newest() + (t_x.signal.newest() - t_x);");
     types[0] = MPR_FLT;
     types[1] = MPR_INT32;
@@ -1820,7 +1834,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 6))
         return 1;
 
-    /* 137) Use latest source of a convergent map (shorthand) */
+    /* 139) Use latest source of a convergent map (shorthand) */
     set_expr_str("y=x$$ + (t_x$$ - t_x);");
     types[0] = MPR_INT32;
     types[1] = MPR_FLT;
@@ -1831,7 +1845,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 6))
         return 1;
 
-    /* 138) Implicit reduce with variable timetag argument instead of value */
+    /* 140) Implicit reduce with variable timetag argument instead of value */
     set_expr_str("y=t_x.instance.mean();");
     setup_test(MPR_FLT, 3, MPR_FLT, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 1, 9))
@@ -1845,7 +1859,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 139) Vector reverse */
+    /* 141) Vector reverse */
     set_expr_str("y=x+[2,4,6,8].rev();");
     setup_test(MPR_INT32, 3, MPR_INT32, 1);
     expect_int[0] = src_int[0] + 8;
@@ -1854,7 +1868,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 4))
         return 1;
 
-    /* 140) Inverse trigonometric functions */
+    /* 142) Inverse trigonometric functions */
     set_expr_str("a=abs(x)%2-1;y=[sin(asin(a[0])),cos(acos(a[1])),tan(atan(a[2]))];");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     expect_flt[0] = sinf(asinf(fmodf(fabsf(src_flt[0]), 2.f) - 1));
@@ -1863,7 +1877,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 18))
         return 1;
 
-    /* 141) Inverse trigonometric functions outside bounds: precomputed */
+    /* 143) Inverse trigonometric functions outside bounds: precomputed */
     set_expr_str("y=[sin(asin(2)),cos(acos(-2)),tan(atan(100))];");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     expect_flt[0] = sinf(asinf(src_flt[0]));
@@ -1872,33 +1886,33 @@ int run_tests()
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 142) Inverse trigonometric functions outside bounds: NOT precomputed */
+    /* 144) Inverse trigonometric functions outside bounds: NOT precomputed */
     set_expr_str("y=sin(asin(x+20));");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_FAILURE, 1, 0, 1, 6))
         return 1;
 
-    /* 143) Divide-by-zero: NOT precomputed */
+    /* 145) Divide-by-zero: NOT precomputed */
     set_expr_str("y=x/(x-x);");
     setup_test(MPR_FLT, 3, MPR_FLT, 3);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_FAILURE, 1, 0, 1, 6))
         return 1;
 
-    /* 144) Round/Ceiling/Floor with integer operand (should call pass() function) */
+    /* 146) Round/Ceiling/Floor with integer operand (should call pass() function) */
     set_expr_str("y=round(x)+floor(x)+ceil(x);");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = src_int[0] * 3;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 9))
         return 1;
 
-    /* 145) get instance index */
+    /* 147) get instance index */
     set_expr_str("y=#x + x.instance.reduce(a, b -> a * #a + b);");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = 0;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 13))
         return 1;
 
-    /* 146) quaternion multiplication */
+    /* 148) quaternion multiplication */
     set_expr_str("q1=[0.877583,0,0.479426,0];"
                  "q2=[0.877583,0.479426,0,0];"
                  "y=qmult(q1,q2);");
@@ -1910,7 +1924,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 3, 8))
         return 1;
 
-    /* 147) quaternion slerp */
+    /* 149) quaternion slerp */
     set_expr_str("q1=[0.877583,0,0.479426,0];"
                  "q2=[0.877583,0.479426,0,0];"
                  "y=qslerp(q1,q2,0.5);");
@@ -1922,7 +1936,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 3, 9))
         return 1;
 
-    /* 148) normal distribution */
+    /* 150) normal distribution */
     set_expr_str("y = emd(normal(abs(x)), 0.1);");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 1, 11))
@@ -1937,7 +1951,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 149) derivative with prime notation */
+    /* 151) derivative with prime notation */
     set_expr_str("a = a + [2,3]; y = a.diff() + diff(a) + a';");
     setup_test(MPR_FLT, 2, MPR_FLT, 2);
     expect_flt[0] = 6;
@@ -1945,56 +1959,56 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 22))
         return 1;
 
-    /* 150) edge() */
+    /* 152) edge() */
     set_expr_str("a = a + 0.1; y = y{-1} + ((sin(a)>0).edge() == 1)");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = 1 + floor((iterations - 1) * 0.1 / (M_PI * 2));
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 20))
         return 1;
 
-    /* 151) ++i, --i */
+    /* 153) ++i, --i */
     set_expr_str("y=(++a)-(--b)");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = iterations * 2;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 10))
         return 1;
 
-    /* 152) i++, i-- */
+    /* 154) i++, i-- */
     set_expr_str("y=(a++)-(b--)");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = (iterations - 1) * 2;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 12))
         return 1;
 
-    /* 153) malformed increment/decrement */
+    /* 155) malformed increment/decrement */
     set_expr_str("y=2-(x+a)++");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = (iterations - 1) * 2;
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 154) malformed increment/decrement */
+    /* 156) malformed increment/decrement */
     set_expr_str("y=2--(x+a)");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = (iterations - 1) * 2;
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 155) malformed increment/decrement */
+    /* 157) malformed increment/decrement */
     set_expr_str("y=y{-1}++");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = (iterations - 1) * 2;
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 156) malformed increment/decrement */
+    /* 158) malformed increment/decrement */
     set_expr_str("y=(--a++)");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = (iterations - 1) * 2;
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 0, 0))
         return 1;
 
-    /* 157) increment vector element */
+    /* 159) increment vector element */
     set_expr_str("a[1]++; y=a;");
     setup_test(MPR_FLT, 2, MPR_FLT, 2);
     expect_flt[0] = 0;
@@ -2002,34 +2016,34 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 8))
         return 1;
 
-    /* 158) postfix increment vector index */
+    /* 160) postfix increment vector index */
     set_expr_str("y=x[a++];");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = expect_flt[1] = src_flt[(iterations - 1) % 3];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 7))
         return 1;
 
-    /* 159) prefix increment vector index */
+    /* 161) prefix increment vector index */
     set_expr_str("y=x[++a];");
     setup_test(MPR_FLT, 3, MPR_FLT, 2);
     expect_flt[0] = expect_flt[1] = src_flt[(iterations) % 3];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 6))
         return 1;
 
-    /* 160) isolated increment and decrement */
+    /* 162) isolated increment and decrement */
     set_expr_str("++a; b--; y=b-a;");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = iterations * -2;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 3, 12))
         return 1;
 
-    /* 161) increment operator inside reduce expression */
+    /* 163) increment operator inside reduce expression */
     set_expr_str("y=x.vector.reduce(a,b -> ++a);");
     setup_test(MPR_INT32, 2, MPR_INT32, 2);
     if (parse_and_eval(PARSE_FAILURE, 0, 0, 0, 0))
         return 1;
 
-    /* 162) test type promotion with timestamp assignment */
+    /* 164) test type promotion with timestamp assignment */
     set_expr_str("t_y{-1}=3;y=x;");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 0, iterations, 2, 5))
@@ -2043,7 +2057,7 @@ int run_tests()
             eprintf("... OK\n");
     }
 
-    /* 163) augmented assignment */
+    /* 165) augmented assignment */
     set_expr_str("y = x + a; a += 1.0;");
     setup_test(MPR_INT32, 2, MPR_INT32, 2);
     expect_int[0] = src_int[0] + iterations - 1;
@@ -2051,7 +2065,7 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 2, 8))
         return 1;
 
-    /* 164) vector augmented assignment */
+    /* 166) vector augmented assignment */
     set_expr_str("[y[0],y[2]] -= x;");
     setup_test(MPR_INT32, 2, MPR_INT32, 3);
     expect_int[0] = -src_int[0] * iterations;
@@ -2059,64 +2073,78 @@ int run_tests()
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 7))
         return 1;
 
-    /* 165) check all augmented assignment operators */
+    /* 167) check all augmented assignment operators */
     set_expr_str("y+=1; y<<=1; y>>=1; y*=1.1; y%=1; y|=5; y&=4; y-=2; y/=2; y^=3");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
     expect_int[0] = 2;
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 10, 40))
         return 1;
 
-    /* 166) integer operator with floating point left argument */
+    /* 168) integer operator with floating point left argument */
     set_expr_str("y=x<<2;");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 4))
         return 1;
 
-    /* 167) integer operator with floating point right argument */
+    /* 169) integer operator with floating point right argument */
     set_expr_str("y=x&2.5;");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 4))
         return 1;
 
-    /* 168) integer augmented assignment operator with floating point left argument */
+    /* 170) integer augmented assignment operator with floating point left argument */
     set_expr_str("y|=x;");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 4))
         return 1;
 
-    /* 169) integer augmented assignment operator with floating point right argument */
+    /* 171) integer augmented assignment operator with floating point right argument */
     set_expr_str("y|=x;");
     setup_test(MPR_FLT, 1, MPR_INT32, 1);
     if (parse_and_eval(PARSE_FAILURE, 1, iterations, 1, 4))
         return 1;
 
-    /* 170) integer operator with floating point output (stack type promotion check) */
+    /* 172) integer operator with floating point output (stack type promotion check) */
     set_expr_str("y=x>>2;");
     setup_test(MPR_INT32, 1, MPR_FLT, 1);
     expect_flt[0] = (float)(src_int[0] >> 2);
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 4))
         return 1;
 
-    /* 171) null-coalescing operator */
+    /* 173) null-coalescing operator */
     set_expr_str("y=x??0;");
     setup_test(MPR_FLT, 1, MPR_DBL, 2);
     expect_dbl[0] = expect_dbl[1] = src_flt[0];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 4))
         return 1;
 
-    /* 172) instance indexing */
+    /* 174) precomputed null-coalescing operator */
+    set_expr_str("y=x+1/0??1;");
+    setup_test(MPR_FLT, 1, MPR_INT32, 2);
+    expect_int[0] = expect_int[1] = 1.f;
+    if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 2))
+        return 1;
+
+    /* 175) precomputed null-coalescing operator with nullish alternative */
+    set_expr_str("y=x+1/0 ?? (2/0);");
+    setup_test(MPR_FLT, 1, MPR_INT32, 2);
+    expect_int[0] = expect_int[1] = src_flt[0] + 1.f;
+    if (parse_and_eval(PARSE_FAILURE | EVAL_FAILURE, 0, 0, 0, 0))
+        return 1;
+
+    /* 176) instance indexing */
     set_expr_str("y=x#0;");
     setup_test(MPR_FLT, 1, MPR_FLT, 1);
     expect_flt[0] = src_flt[0];
     if (parse_and_eval(PARSE_SUCCESS | EVAL_SUCCESS, 1, iterations, 1, 3))
         return 1;
 
-    /* 173) clamp() */
+    /* 177) clamp() */
     set_expr_str("a{-1} = -20; y=clamp(x + a, x, x + 20); a++");
     setup_test(MPR_INT32, 1, MPR_INT32, 1);
-    if (iterations < 20)
+    if (iterations <= 20)
         expect_int[0] = src_int[0];
-    else if (iterations < 40)
+    else if (iterations <= 40)
         expect_int[0] = src_int[0] + iterations - 21;
     else
         expect_int[0] = src_int[0] + 20;

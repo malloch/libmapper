@@ -303,9 +303,12 @@ static int estack_promote_tokens(estack stk, int idx, mpr_type type, int vec_len
     etoken_t *tok;
     int modified = 0;
 
+    if (MPR_NULL == type)
+        return 0;
+
     /* don't promote type of variable indices */
     if (tokens[idx].gen.datatype == type && tokens[idx].gen.casttype == MPR_INT32)
-        goto done;
+        return 0;
 
     while (TOK_COPY_FROM == tokens[idx].toktype) {
         int offset = tokens[idx].ctl.cache_offset + 1;
@@ -458,9 +461,18 @@ static int precompute(estack stk, uint8_t num_tokens_to_compute)
     val = mpr_value_new(vec_len, type, 1, 1);
     mpr_value_incr_idx(val, 0, MPR_NOW);
 
-    if (!(mpr_expr_eval(expr, buff, 0, 0, val, 0, 0, 0) & 1)) {
-        ret = 1;
-        goto done;
+    switch (mpr_expr_eval(expr, buff, 0, 0, val, 0, 0, 0) & (1 | EXPR_NULLISH)) {
+        case 1:
+            /* precomputation ok */
+            break;
+        case EXPR_NULLISH:
+            /* precomputation resulted in NULL */
+            type = MPR_NULL;
+            break;
+        default:
+            /* precomputation failed */
+            ret = 1;
+            goto done;
     }
 
     /* TODO: should we also do this for TOK_RFN? */
@@ -495,6 +507,8 @@ static int precompute(estack stk, uint8_t num_tokens_to_compute)
         TYPED_CASE(MPR_FLT, float, f)
         TYPED_CASE(MPR_DBL, double, d)
 #undef TYPED_CASE
+        case MPR_NULL:
+            break;
         default:
             ret = 1;
             goto done;
@@ -691,7 +705,9 @@ static etoken estack_check_type(estack stk, expr_var_t *vars, int enable_optimiz
 
             if (vskip == 0) {
                 int j;
-                if (enable_optimize && tokens[i].toktype == TOK_LITERAL && tokens[sp].toktype == TOK_OP
+                if (   enable_optimize
+                    && tokens[sp].toktype == TOK_OP
+                    && (TOK_LITERAL == tokens[i].toktype || MPR_NULL == tokens[i].gen.datatype)
                     && depth <= op_tbl[tokens[sp].op.idx].arity) {
                     if (etoken_get_is_0(&tokens[i])) {
                         /* mask and bitshift, depth == 1 or 2 */
@@ -700,7 +716,14 @@ static etoken estack_check_type(estack stk, expr_var_t *vars, int enable_optimiz
                     else if (etoken_get_is_1(&tokens[i])) {
                         optimize = (op_tbl[tokens[sp].op.idx].optimize_const_ops >> (depth + 1) * 4) & 0xF;
                     }
-                    if (optimize == GET_OPER) {
+                    else if (MPR_NULL == tokens[i].gen.datatype) {
+                        /* null-coalesce operator can handle null first argument */
+                        if (i != sp - 1 && OP_NULL_COALESCE == tokens[sp].op.idx)
+                            optimize = OPERAND;
+                        else
+                            optimize = MPR_NULL;
+                    }
+                    if (optimize == OPERAND) {
                         if (i == sp - 1) {
                             /* optimize immediately without moving other operand */
                             stk->num_tokens -= 2;
@@ -769,32 +792,38 @@ static etoken estack_check_type(estack stk, expr_var_t *vars, int enable_optimiz
 
         if (enable_optimize && !can_precompute) {
             switch (optimize) {
-                case BAD_EXPR:
+                case ERROR:
 #if TRACE_PARSE
                     printf("operator '%s' cannot have zero operand\n", op_tbl[tokens[sp].op.idx].name);
 #endif
                     return 0;
-                case GET_ZERO:
-                case GET_ONE: {
+                case ZERO:
+                case ONE:
+                case MPR_NULL: {
                     /* finish walking down compound arity */
                     int _arity = 0;
                     while ((_arity += etoken_get_arity(&tokens[i])) && i >= 0) {
                         --_arity;
                         --i;
                     }
-                    etoken_set_int32(&tokens[i], (optimize == GET_ZERO) ? 0 : 1);
+                    if (MPR_NULL == optimize) {
+                        tokens[i].gen.datatype = MPR_NULL;
+                    }
+                    else {
+                        etoken_set_int32(&tokens[i], (optimize == ZERO) ? 0 : 1);
+                    }
                     /* clear locks and casttype */
                     tokens[i].gen.flags &= ~(VEC_LEN_LOCKED | TYPE_LOCKED);
                     tokens[i].gen.casttype = 0;
                     stk->num_tokens = i + 1;
                     return &tokens[i];
                 }
-                case GET_OPER:
+                case OPERAND:
                     /* copy tokens for non-zero operand */
                     for (; i < operand; i++)
                         memcpy(tokens + i, tokens + i + 1, TOKEN_SIZE);
-                    stk->num_tokens = i + 1;
-                    return &tokens[i];
+                    stk->num_tokens = i;
+                    return &tokens[i - 1];
                 default:
                     break;
             }
@@ -880,7 +909,7 @@ static etoken estack_check_type(estack stk, expr_var_t *vars, int enable_optimiz
                 if (ASSIGN_KEEP_ARG & tokens[i].toktype)
                     ++_arity;
                 vskip += _arity;
-                if (tskip > 0)
+                if (tskip > 0 || tokens[i].gen.datatype != type)
                     tskip += _arity;
             }
             else if (TOK_VECTORIZE == tokens[i].toktype || TOK_VFN == tokens[i].toktype) {
@@ -964,8 +993,12 @@ static int estack_check_assign_type_and_len(estack stk, expr_var_t *vars)
         return -1;
     }
 
-    /* if the subexpr contains uniform(), should pass assignment vec_len rather than 0 */
     for (--j; j > sp - expr_len; j--) {
+        /* fail if the subexpr contains null datatype */
+        if (MPR_NULL == tokens[j].gen.datatype) {
+            return -1;
+        }
+        /* if the subexpr contains uniform(), should pass assignment vec_len rather than 0 */
         if (TOK_FN == tokens[j].toktype && FN_UNIFORM == tokens[j].fn.idx) {
             vec_len = tokens[sp].gen.vec_len;
         }

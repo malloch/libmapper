@@ -47,11 +47,11 @@
 
 #define NULL_COALESCE_CASE(T)                                       \
     case OP_NULL_COALESCE: {                                        \
-        if (found_null) {                                           \
+        if (MPR_NULL == types[dp]) {                                \
             int i, j;                                               \
             for (i = 0, j = sp; i < lens[dp]; i++, j++)             \
                 vals[j].T = vals[sp + vlen + i % rlen].T;           \
-            found_null = 0;                                         \
+            types[dp] = types[dp + 1];                              \
             break;                                                  \
         }                                                           \
         break;                                                      \
@@ -125,6 +125,18 @@ MPR_INLINE static int _max(int a, int b)
 }
 #endif
 
+MPR_INLINE static int check_null_args(char *types, int start, int end)
+{
+    int i;
+    for (i = start; i < end; i++) {
+        if (MPR_NULL == types[i]) {
+            types[i] = MPR_NULL;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 MPR_INLINE static int _newest_val_idx(mpr_value *vals, int num_vals, int inst_idx)
 {
     int i, newest_idx = 0;
@@ -165,7 +177,7 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
     etoken_t *tok = stk->tokens, *end = tok + stk->num_tokens, *init = tok + stk->init_offset;
     int dp = -1, sp = -stk->vec_len, status = 1 | EXPR_EVAL_DONE;
     /* Note: signal, history, and vector reduce are currently limited to 255 tokens here */
-    uint8_t alive = 1, muted = 0, found_null = 0, reducing_inst = 0, vlen = stk->vec_len;
+    uint8_t alive = 1, muted = 0, reducing_inst = 0, vlen = stk->vec_len;
     uint8_t hist_offset = 0, sig_offset = 0, vec_offset = 0;
     mpr_value x = NULL;
     mpr_time then;
@@ -290,6 +302,11 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
                 TYPED_CASE(MPR_FLT, f)
                 TYPED_CASE(MPR_DBL, d)
 #undef TYPED_CASE
+                case MPR_NULL:
+                    /* allow null literals only when precomputing */
+                    if (0 == stk->num_subexpr) {
+                        break;
+                    }
                 default: {
                     TYPE_ERROR(types[dp]);
                 }
@@ -400,8 +417,9 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
 #if TRACE_EVAL
                     printf("\r\t\t\t\t\tno values but source is not required! continuing...\n");
 #endif
-                    found_null = 1;
-
+                    types[dp] = MPR_NULL;
+                    SET_STACK_PTR(idxp + 1);
+                    break;
                 }
                 else {
 #if TRACE_EVAL
@@ -610,8 +628,13 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
         case TOK_OP: {
             // use most recent timestamp in args
             uint8_t i, max_len, rlen, arity = tok->op.arity;
+            mpr_type type;
             INCR_STACK_PTR(1 - arity);
-            /* first copy vals[sp] elements if necessary */
+            if (tok->op.idx != OP_NULL_COALESCE && check_null_args(types, dp, dp + arity)) {
+                goto found_null;
+            }
+
+            /* copy vals[sp] elements if necessary */
             max_len = lens[dp];
             for (i = 1; i < arity; i++) {
                 max_len = _max(max_len, lens[dp + i]);
@@ -631,7 +654,8 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
                 }
             }
             rlen = lens[dp + arity - 1];
-            switch (types[dp]) {
+            type = (OP_NULL_COALESCE == tok->op.idx) ? types[dp+1] : types[dp];
+            switch (type) {
                 case MPR_INT32: {
                     switch (tok->op.idx) {
                         OP_CASES_META(i);
@@ -643,9 +667,9 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
                                     vals[sp + i].i /= vals[sp + vlen + j].i;
                                 else {
 #if TRACE_EVAL
-                                    printf("... integer divide-by-zero detected, skipping assignment.\n");
+                                    printf("... integer divide-by-zero detected\n");
 #endif
-                                    goto skip_assignment_with_error;
+                                    goto found_null;
                                 }
                             }
                             break;
@@ -695,28 +719,32 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
                     break;
                 }
                 default: {
-                    TYPE_ERROR(types[dp]);
+                    TYPE_ERROR(type);
                 }
             }
-            SET_TYPE(tok->gen.datatype);
+            SET_TYPE(type);
 #if TRACE_EVAL
             evalue_print(vals + sp, times[dp], types[dp], lens[dp], dp);
 #endif
             if (errno || fetestexcept(FE_DIVBYZERO | FE_INVALID))
-                goto skip_assignment_with_error;
+                goto found_null;
             break;
         }
         case TOK_FN: {
             int diff;
             uint8_t i, max_len, llen, rlen = 0, arity = tok->fn.arity;
             INCR_STACK_PTR(1 - arity);
+            if (check_null_args(types, dp, dp + arity)) {
+                goto found_null;
+            }
+
             /* TODO: use preprocessor macro or inline func here */
             /* first copy vals[sp] elements if necessary */
             max_len = lens[dp];
             for (i = 1; i < arity; i++) {
                 max_len = _max(max_len, lens[dp + i]);
 
-                /* use most recent timestamp within operator arity */
+                /* use most recent timestamp within function arity */
                 if (0 > mpr_time_cmp(times[dp], times[dp + i])) {
                     mpr_time_set(&times[dp], times[dp + i]);
                 }
@@ -778,14 +806,17 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
             evalue_print(vals + sp, times[dp], types[dp], lens[dp], dp);
 #endif
             if (errno || fetestexcept(FE_DIVBYZERO | FE_INVALID))
-                goto skip_assignment_with_error;
+                goto found_null;
             break;
         }
         case TOK_VFN: {
             uint8_t i, arity = tok->fn.arity;
             INCR_STACK_PTR(1 - arity);
+            if (check_null_args(types, dp, dp + arity)) {
+                goto found_null;
+            }
 
-            /* use most recent timestamp within operator arity */
+            /* use most recent timestamp within function arity */
             for (i = 1; i < arity; i++) {
                 if (0 > mpr_time_cmp(times[dp], times[dp + i])) {
                     mpr_time_set(&times[dp], times[dp + i]);
@@ -837,7 +868,7 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
             }
 #endif
             if (errno == EDOM || fetestexcept(FE_DIVBYZERO | FE_INVALID))
-                goto skip_assignment_with_error;
+                goto found_null;
             break;
         }
         case TOK_LOOP_START:
@@ -1069,11 +1100,14 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
             int j;
             /* don't need to copy vector elements from first token */
             INCR_STACK_PTR(1 - arity);
+            if (check_null_args(types, dp, dp + arity)) {
+                goto found_null;
+            }
             for (i = 1, j = lens[dp]; i < arity; i++) {
                 evalue_cpy(&vals[sp + j], &vals[sp + i * vlen], lens[dp + i]);
                 j += lens[dp + i];
 
-                /* use most recent timestamp within operator arity */
+                /* use most recent timestamp within vectorizer arity */
                 if (0 > mpr_time_cmp(times[dp], times[dp + i])) {
                     mpr_time_set(&times[dp], times[dp + i]);
                 }
@@ -1092,6 +1126,12 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
             int num_flags = NUM_VAR_IDXS(tok->gen.flags);
             if (num_flags) {
                 INCR_STACK_PTR(-num_flags);
+            }
+            if (check_null_args(types, dp, dp + num_flags)) {
+#if TRACE_EVAL
+                printf("<skipped (null value)>\n");
+#endif
+                goto skip_assignment_with_error;
             }
             idxp = dp + 1;
 
@@ -1323,6 +1363,8 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
                 TYPED_CASE(MPR_FLT, f, MPR_INT32, int, i, MPR_DBL, double, d)
                 TYPED_CASE(MPR_DBL, d, MPR_INT32, int, i, MPR_FLT, float, f)
 #undef TYPED_CASE
+                case MPR_NULL:
+                    break;
             }
             SET_TYPE(tok->gen.casttype);
 #if TRACE_EVAL
@@ -1371,11 +1413,25 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
 #endif
     return status;
 
+  found_null:
+    types[dp] = MPR_NULL;
+    if (0 == stk->num_subexpr) {
+        /* this evaluation run is a precomputation during parsing and should fail */
+#if TRACE_EVAL
+        printf("     precomputation resulted in null\n");
+#endif
+        return EXPR_NULLISH;
+    }
+    else {
+        ++tok;
+        goto repeat;
+    }
+
   skip_assignment_with_error:
     if (0 == stk->num_subexpr) {
         /* this evaluation run is a precomputation during parsing and should fail */
 #if TRACE_EVAL
-    printf("     precomputation failed\n");
+        printf("     precomputation failed\n");
 #endif
         goto error;
     }
@@ -1385,7 +1441,7 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
 #if TRACE_EVAL
     printf("     skipping assignment\n");
 #endif
-    while (tok < end && !((++tok)->toktype & TOK_ASSIGN)) {}
+    while (tok < end && !((tok)->toktype & TOK_ASSIGN)) { ++tok; }
     while (tok < end && (tok)->toktype & TOK_ASSIGN) {
         if (tok->gen.flags & CLEAR_STACK) {
             dp = -1;
@@ -1393,10 +1449,12 @@ int mpr_expr_eval(mpr_expr expr, ebuffer buff, mpr_value *v_in, mpr_value *v_var
         }
         ++tok;
     }
-    if (tok >= end)
+    if (tok >= end) {
         return status;
-    else
+    }
+    else {
         goto repeat;
+    }
 
   error:
     return 0;

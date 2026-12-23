@@ -10,12 +10,19 @@
 
 static int const_lookup(const char *s, int len)
 {
-    if (len == 2 && 'p' == *s && 'i' == *(s+1))
-        return CONST_PI;
-    else if (len == 1 && *s == 'e')
-        return CONST_E;
-    else
-        return 0;
+    switch (len) {
+        case 1:
+            if (*s == 'e')
+                return CONST_E;
+            break;
+        case 2:
+            if (!strncmp(s, "pi", 2) || !strncmp(s, "PI", 2))
+                return CONST_PI;
+            break;
+        default:
+            break;
+    }
+    return 0;
 }
 
 #endif /* __MPR_EXPR_CONSTANT_H__ */
