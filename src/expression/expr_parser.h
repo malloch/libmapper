@@ -2086,8 +2086,9 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
     /* check whether user variables should be singleton or support instancing */
     /* if a variable has compound assignment within an instanced subexpression */
     {
-        int changed = 1, instanced = 0;
+        int changed = 1;
         while (changed) {
+            int used_now = 0, instanced = 0;
             changed = 0;
             for (i = 0; i < out->num_tokens; i++) {
                 etoken t = estack_peek(out, i);
@@ -2097,19 +2098,27 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
                         break;
                     case TOK_VAR:
                     case TOK_TT:
-                        // next needs special treatment here - leaving as instanced for now
-                        if (t->var.idx >= VAR_NOW)
+                        /* next needs special treatment here - leaving as instanced for now */
+                        if (VAR_NEXT == t->var.idx) {
                             instanced = VAR_INSTANCED;
+                        }
+                        else if (VAR_NOW == t->var.idx) {
+                            used_now = 1;
+                        }
                         else if (vars[t->var.idx].flags & VAR_INSTANCED)
                             instanced = VAR_INSTANCED;
                         break;
                     case TOK_ASSIGN:
-                        if (   t->var.idx < N_USER_VARS
-                            && instanced > (vars[t->var.idx].flags & VAR_INSTANCED)) {
+                        if (t->var.idx >= N_USER_VARS)
+                            break;
+                        if (used_now && (t->gen.flags & VAR_HIST_IDX)) {
+                            instanced = VAR_INSTANCED;
+                        }
+                        if (instanced > (vars[t->var.idx].flags & VAR_INSTANCED)) {
                             vars[t->var.idx].flags |= VAR_INSTANCED;
                             ++changed;
-                            instanced = 0;
                         }
+                        instanced = 0;
                         break;
                     default:
                         break;
