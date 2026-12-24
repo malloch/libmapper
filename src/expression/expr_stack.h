@@ -1178,7 +1178,8 @@ int find_req_src(estack stk, int first, int last)
  */
 int estack_update_eval_flags(estack stk, int num_inputs)
 {
-    int i, src_req = 0;
+    int i, src_req = 0, self_timed = 0;
+    etoken_t *tok = stk->tokens, *newtoks;
 
 #if TRACE_PARSE
     printf("updating evaluation flags for %d subexpressions\n", stk->num_subexpr);
@@ -1189,27 +1190,34 @@ int estack_update_eval_flags(estack stk, int num_inputs)
     src_req = find_req_src(stk, 0, stk->num_tokens - 1);
 
     if (1 == stk->num_subexpr) {
-        /* conditional evaluation can be handled at map-level */
+#if TRACE_PARSE
+        printf("  conditional evaluation can be handled at map-level\n");
+#endif
         return src_req;
     }
-    if (1 == num_inputs) {
-        /* check if expression includes self-timing tokens */
-        int i;
-        etoken_t *tok = stk->tokens;
-        for (i = 0; i < stk->num_tokens; i++) {
-            if (TOK_ASSIGN_TT == tok[i].toktype && VAR_NEXT == tok[i].var.idx)
-                break;
+
+    /* check if expression includes self-timing tokens */
+    for (i = 0; i < stk->num_tokens; i++) {
+        if (TOK_ASSIGN_TT == tok[i].toktype && VAR_NEXT == tok[i].var.idx) {
+#if TRACE_PARSE
+            printf("  expression is self-timed\n");
+#endif
+            self_timed = 1;
+            break;
         }
-        if (i >= stk->num_tokens) {
-            /* no need for conditional evaluation tokens */
-            /* TODO: remove this if future development includes support for multiple output vars */
-            return src_req;
-        }
+    }
+
+    if (!self_timed && (1 == num_inputs)) {
+        /* no need for conditional evaluation tokens */
+        /* TODO: remove this if future development includes support for multiple output vars */
+#if TRACE_PARSE
+        printf("  conditional evaluation can be handled at map-level\n");
+#endif
+        return src_req;
     }
 
     /* if no inputs cause evaluation conditional evaluation can be handled at map-level */
     for (i = 0; i < stk->num_tokens; i++) {
-        etoken_t *tok = stk->tokens;
         if (   (TOK_VAR & tok[i].toktype || TOK_TT == tok[i].toktype)
             && tok[i].var.idx >= VAR_X_NEWEST
             && !(tok->gen.flags & VAR_MUTED))
@@ -1220,7 +1228,7 @@ int estack_update_eval_flags(estack stk, int num_inputs)
     }
 
     /* create a conditional expression token for each subexpr */
-    etoken_t *newtoks = calloc(1, stk->num_subexpr * sizeof(etoken_t));
+    newtoks = calloc(1, stk->num_subexpr * sizeof(etoken_t));
     for (i = 0; i < stk->num_subexpr; i++) {
         newtoks[i].toktype = TOK_COND_EVAL;
     }
@@ -1272,16 +1280,16 @@ int estack_update_eval_flags(estack stk, int num_inputs)
         }
         for (s = 0; s < stk->num_subexpr; s++) {
             if ((subexprs_implicated >> s) & 0x1) {
+#if TRACE_PARSE
+                printf("  input %d is needed for subexpr %d\n", i, s);
+#endif
                 newtoks[s].cnd.eval_flags |= (0x1 << i);
             }
         }
     }
 
-    uint8_t all_inputs = 0x1, last_flags;
-    for (i = 1; i < num_inputs; i++) {
-        all_inputs |= (0x1 << i);
-    }
-    last_flags = all_inputs;
+    uint8_t last_flags;
+    last_flags = 0;
 
     etoken last_cond_eval_tok = NULL;
     int j = 0;
@@ -1300,7 +1308,7 @@ int estack_update_eval_flags(estack stk, int num_inputs)
             continue;
         }
         last_flags = flags;
-        if (flags == all_inputs) {
+        if (flags == 0) {
             /* no need for conditional evaluation token */
             continue;
         }
