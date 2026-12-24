@@ -502,26 +502,8 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
                 /* do not break */
             case TOK_OP: {
                 if (OP_PRIME == tok.op.idx) {
-                    etoken t = estack_peek(out, ESTACK_TOP);
-                    if (   (TOK_VAR == t->toktype || TOK_TT == t->toktype)
-                        && (t->var.idx >= VAR_X_NEWEST)) {
-                        /* use simple derivative arithmetic instead of diff function with memory */
-                        etoken_set_int32(&tok, -1);
-                        estack_push(out, &tok);
-                        etoken_cpy(&tok, t);
-                        tok.gen.flags |= VAR_HIST_IDX;
-                        estack_push(out, &tok);
-                        etoken_set_op(&tok, OP_SUBTRACT);
-                        estack_push(out, &tok);
-
-                        mpr_expr_update_mlen(expr, t->var.idx, 1);
-                        break;
-                    }
-                    else {
-                        tok.toktype = TOK_VFN;
-                        tok.fn.idx = VFN_DIFF2;
-                        /* omit break and continue to case TOK_VFN_DOT */
-                    }
+                    tok.toktype = TOK_VFN;
+                    tok.fn.idx = VFN_DIFF2;
                 }
                 else if (OP_INCREMENT_PRE == tok.op.idx || OP_DECREMENT_PRE == tok.op.idx) {
                     if (decorating_var) {
