@@ -1401,6 +1401,7 @@ int expr_parser_build_stack(mpr_expr expr, const char *str,
                         newtok.toktype = TOK_TT;
                         newtok.var.idx = VAR_NOW;
                         newtok.gen.datatype = MPR_DBL;
+                        newtok.gen.casttype = 0;
                         newtok.gen.vec_len = 1;
                         newtok.gen.flags = TYPE_LOCKED;
                         estack_push(out, &newtok);
