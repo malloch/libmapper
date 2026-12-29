@@ -201,6 +201,7 @@ generated output.
 * `trunc(x)` — nearest integer not greater in magnitude than the given value
 
 ### Comparison functions:
+* `clamp(x,a,b)` – constrain `x` such that `a <= x <= b`
 * `min(x,y)` – smaller of two values (overloaded)
 * `max(x,y)` – greater of two values (overloaded)
 * `schmitt(x,a,b)` – a comparator with hysteresis ([Schmitt trigger](https://en.wikipedia.org/wiki/Schmitt_trigger)) with input `x`, low threshold `a` and high threshold `b`. Output is binary state of the trigger (`0` or `1`)
@@ -217,7 +218,7 @@ generated output.
 ### Filters (functions with memory):
 * `ema(x, w)`,`x.ema(w)` – a cheap low-pass filter: calculate a running *exponential moving average* with input `x` and a weight `w` applied to the current sample.
 * `emd(x, w)`,`x.emd(w)` – similarly, a cheap estimate of deviation.
-* `diff(x)`,`x.diff()`,`x'` – the difference between variable `x` and it's last value.
+* `diff(x)`,`x.diff()`,`x'` – the difference between `x` and it's last value.
 * `edge(x)`,`x.edge()` – outputs `1` on zero->nonzero transitions, `-1` on nonzero->zero transitions, and `0` otherwise.
 
 ### Quaternion functions:
