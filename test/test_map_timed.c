@@ -142,12 +142,12 @@ double expected = 0;
     "next = next{-1} + period * 2;"
 
 /* period assignment includes check that delta time is not zero */
-/* We explicitly track an initialization state using the user variable `started`. In generaal this
+/* We explicitly track an initialization state using the user variable `started`. In general this
  * could be replaced with `_t_x' > 0 ?: ...` however when running tests in series the previous map
  * may be recovered and reactivated in which case the first result `_t_x'` will not be zero. */
 #define QUANTIZE                                    \
     "started{-1} = 0; "                             \
-    "period = ema(started ? _t_x' : %g * 25, 0.2); "\
+    "period = ema(started ? (_t_x - _t_x{-1}) : %g * 25, 0.2); "\
     "y = period; "                                  \
     "next += period; "                              \
     "started = 1;"
