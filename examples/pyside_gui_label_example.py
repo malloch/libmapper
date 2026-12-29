@@ -160,7 +160,7 @@ class gui(QtWidgets.QMainWindow):
         self.dev.graph().add_callback(self.map_handler, mpr.Type.MAP)
 
         self.timer = QtCore.QBasicTimer()
-        self.timer.start(10, self)
+        self.timer.start(5, self)
 
     def timerEvent(self, event):
         if event.timerId() == self.timer.timerId():

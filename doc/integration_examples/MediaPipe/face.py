@@ -47,6 +47,12 @@ mouth_size_sig = dev.add_signal(
     mpr.Type.FLOAT,
 )
 
+eye_left_sig = dev.add_signal(
+    mpr.Signal.Direction.OUTGOING,
+    "eye/left/position",
+    2,
+    mpr.Type.FLOAT,
+)
 
 def gaze_ratio(left, right, pupil):
     return (pupil.x - left.x) / (right.x - left.x)
@@ -139,6 +145,8 @@ with FaceLandmarker.create_from_options(options) as landmarker:
                 mean_gaze = (left_gr + right_gr) * 0.5
 
                 gaze_ratio_sig.set_value(mean_gaze)
+
+                eye_left_sig.set_value([face_landmarks[133].x, face_landmarks[133].y])
 
                 if DEBUG:
                     print(f"Gaze ratio: {mean_gaze:.4f}")
