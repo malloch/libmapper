@@ -76,7 +76,7 @@ static double periodicd(double period, double t_start, double t_now)
     if (t_start > t_now) {
         return t_start;
     }
-    return (floor((t_now - t_start + 0.001) / period) + 1) * period + t_start;
+    return (floor((t_now - t_start + 0.002) / period) + 1) * period + t_start;
 }
 
 #define COMP_VFUNC(NAME, TYPE, OP, CMP, RET, T)     \
