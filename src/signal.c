@@ -185,8 +185,9 @@ static void process_maps(mpr_local_sig sig, int id_map_idx)
             mpr_proto proto;
             mpr_local_slot dst_slot = sig->slots_in[i];
             map = (mpr_local_map)mpr_slot_get_map((mpr_slot)dst_slot);
-            if (   (mpr_obj_get_status((mpr_obj)map, 0) & (MPR_STATUS_ACTIVE | MPR_STATUS_REMOVED))
-                != MPR_STATUS_ACTIVE)
+            if (   ((mpr_obj_get_status((mpr_obj)map, 0) & (MPR_STATUS_ACTIVE | MPR_STATUS_REMOVED))
+                    != MPR_STATUS_ACTIVE)
+                || mpr_local_map_get_is_self_map(map))
                 continue;
 
             mpr_id_map tmp = mpr_local_map_get_id_map(map);
@@ -251,8 +252,8 @@ static void process_maps(mpr_local_sig sig, int id_map_idx)
                         /* TODO: use updated bitflags (or released before/after if necessary) to mark release,
                          * don't send immediately */
                         mpr_slot_build_msg(dst_slot, 0, 0, id_map);
-                        mpr_local_map_set_updated(map, inst_idx);
                     }
+                    mpr_local_map_set_updated(map, inst_idx);
                 }
                 else if (mpr_local_map_get_has_scope(map, id_map->GID)) {
                     /* need to build msg immediately since id_map won't be available later */
@@ -476,12 +477,13 @@ again:
             /* id_map is currently empty - claim it now */
             id_map->LID = GID;
             id_map->GID = mpr_dev_generate_unique_id((mpr_dev)dev);
+            trace("  creating new instance GUID remap: %"PR_MPR_ID" -> %"PR_MPR_ID"\n", GID, id_map->GID);
         }
         else if (id_map->LID != GID) {
-            trace("  no map-managed instances available for GUID %"PR_MPR_ID"\n", GID);
+            trace("  no map-managed dst instances available for GUID %"PR_MPR_ID"\n", GID);
             goto done;
         }
-        trace("  creating new instance GUID remap: %"PR_MPR_ID" -> %"PR_MPR_ID"\n", GID, id_map->GID);
+        trace("  using instance GUID remap: %"PR_MPR_ID" -> %"PR_MPR_ID"\n", GID, id_map->GID);
         GID = id_map->GID;
         if (!vals) {
             trace("  releasing map-managed instance id_map\n");

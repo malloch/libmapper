@@ -1153,23 +1153,6 @@ mpr_time mpr_map_process(mpr_local_map m, mpr_time t_now)
             }
         }
 
-        int j;
-        for (j = 0; j < m->num_src; j++) {
-            if (!mpr_value_get_has_value(src_vals[0], i)) {
-                if (m->needs_src & (0x1 << (j + 1))) {
-                    break;
-                }
-            }
-            else if (0x1 == m->needs_src) {
-                j = m->num_src;
-                break;
-            }
-        }
-        if (j < m->num_src) {
-            trace("missing required value for source %d\n", j);
-            continue;
-        }
-
         trace("  processing instance %d\n", i);
 
         /* TODO: Check if this instance has enough history to process the expression */
