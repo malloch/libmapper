@@ -369,6 +369,7 @@ int mpr_sig_osc_handler(const char *path, const char *types, lo_arg **argv, int 
     mpr_net net = mpr_graph_get_net(sig->obj.graph);
     int i, offset = 0, val_len = 0, vals = 0;
     int id_map_idx, inst_idx, slot_id = -1, map_manages_inst = 0;
+    mpr_status release_type = MPR_STATUS_REL_UPSTRM;
     mpr_id GID = 0;
     mpr_id_map id_map, remote_id_map = 0;
     mpr_local_map map = 0;
@@ -401,8 +402,13 @@ int mpr_sig_osc_handler(const char *path, const char *types, lo_arg **argv, int 
             trace("  retrieved slot id %d\n", slot_id);
             offset += 2;
         }
+        else if (strcmp(&argv[offset]->s, "@dn") == 0) {
+            release_type = MPR_STATUS_REL_DNSTRM;
+            ++offset;
+        }
     }
 again:
+    GID = 0;
     if (types[offset] == MPR_STR) {
         if ((strcmp(&argv[offset]->s, "@in") == 0) && argc >= offset + 2) {
             TRACE_RETURN_UNLESS(types[offset + 1] == MPR_INT64, 0,
@@ -575,10 +581,7 @@ again:
         if (GID) {
             if (sig->ephemeral)
                 sig->id_maps[id_map_idx].status |= RELEASED_REMOTELY;
-            if (sig->dir == MPR_DIR_IN)
-                sig->id_maps[id_map_idx].inst->status |= MPR_STATUS_REL_UPSTRM;
-            else
-                sig->id_maps[id_map_idx].inst->status |= MPR_STATUS_REL_DNSTRM;
+            sig->id_maps[id_map_idx].inst->status |= release_type;
             sig->obj.status |= sig->id_maps[id_map_idx].inst->status;
             mpr_dev_GID_decref(dev, sig->group, id_map);
             if (remote_id_map) {
@@ -591,16 +594,14 @@ again:
             goto done;
         }
 
-        /* Try to release instance, but do not call process_maps() here, since we don't
-         * know if the local signal instance will actually be released. */
-        if (sig->dir == MPR_DIR_IN)
-            mpr_sig_call_handler(sig, MPR_STATUS_REL_UPSTRM, id_map->LID, inst_idx);
-        else
-            mpr_sig_call_handler(sig, MPR_STATUS_REL_DNSTRM, id_map->LID, inst_idx);
-
         if (map && MPR_LOC_DST == mpr_map_get_process_loc((mpr_map)map) && sig->dir == MPR_DIR_IN) {
             /* Reset memory for corresponding source slot. */
             mpr_slot_set_value(slot, inst_idx, NULL, time);
+        }
+        if (!map || !map_manages_inst) {
+            /* Try to release instance, but do not call process_maps() here, since we don't
+             * know if the local signal instance will actually be released. */
+            mpr_sig_call_handler(sig, release_type, id_map->LID, inst_idx);
         }
         goto done;
     }

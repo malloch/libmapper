@@ -474,10 +474,15 @@ void mpr_slot_clear_msg(mpr_local_slot slot)
 
     lo_message_clear(slot->msg);
     /* destination slots have id: -1 */
-    if (MPR_DIR_OUT == slot->dir && slot->id >= 0) {
-        /* add slot id to msg */
-        lo_message_add_string(slot->msg, "@sl");
-        lo_message_add_int32(slot->msg, slot->id);
+    if (MPR_DIR_OUT == slot->dir) {
+        if (slot->id >= 0) {
+            /* add slot id to msg */
+            lo_message_add_string(slot->msg, "@sl");
+            lo_message_add_int32(slot->msg, slot->id);
+        }
+    }
+    else if (MPR_LOC_BOTH != mpr_map_get_locality((mpr_map)slot->map)) {
+        lo_message_add_string(slot->msg, "@dn");
     }
     slot->num_msg = slot->sending = 0;
 }
